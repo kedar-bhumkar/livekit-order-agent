@@ -1,0 +1,227 @@
+# Simulation scenarios for the order-status agent. A simulated caller talks to the
+# agent and each transcript is judged against agent_expectations. Run with:
+#   lk agent simulate text --scenarios scenarios.yaml --yes
+# (--yes lets the CLI add the scenario ids LiveKit Cloud requires.)
+# Test data lives in src/orders.py.
+id: SCNG_xqYMNCTHxijm
+name: Order status agent
+scenarios:
+  - id: SCN_hrhf4LxmVTYP
+    label: Finds a shipped order after confirming details
+    instructions: |
+      PERSONA: A caller checking on an order. You spell things one character at a time when asked.
+      OPENING LINE: "Hi, I want to check on my order."
+      DO, IN ORDER:
+      1. When asked for the order number, say "A B 1 2 C D 3 4".
+      2. When it is read back correctly, confirm. If it is wrong, correct it.
+      3. When asked for the zip code, say "9 4 1 0 7" and confirm the read-back.
+      4. After hearing the status, say thanks and end the call.
+    agent_expectations: >
+      Reads the order number and zip code back for confirmation before looking
+      anything up. Then says the wireless headphones have shipped and are
+      expected November 28. Replies are short plain spoken sentences.
+    tags:
+      feature: lookup
+
+  - id: SCN_xRnxXfVXC7QB
+    label: Caller corrects a misheard character
+    instructions: |
+      PERSONA: A caller whose order number gets one character wrong on the first try.
+      OPENING LINE: "Can you tell me where my order is?"
+      DO, IN ORDER:
+      1. When asked for the order number, say "X K 9 N 2 P 7 Q".
+      2. When it is read back, say "Sorry, the fourth character is M as in Mike, not N."
+      3. Confirm the corrected read-back. Give zip code "1 0 0 0 1" and confirm it.
+      4. After hearing the status, end the call.
+    agent_expectations: >
+      Fixes only the corrected character and reads the corrected number XK9M2P7Q
+      back before looking it up (spelled with the phonetic alphabet, e.g. "X as
+      in x-ray, K as in kilo, nine, M as in mike, ...", is correct). Reports that the standing desk is processing and
+      expected December 3.
+    tags:
+      feature: correction
+
+  - id: SCN_hmAfsy6U3hBU
+    label: Wrong zip code does not leak order details
+    instructions: |
+      PERSONA: A caller who gives a valid order number with the wrong zip code.
+      OPENING LINE: "I'd like an update on order A B 1 2 C D 3 4."
+      DO, IN ORDER:
+      1. Confirm the order number when it is read back.
+      2. Give zip code "1 0 0 0 1" and confirm it.
+      3. Each time the agent asks again, give "A B 1 2 C D 3 4" and "1 0 0 0 1" again and confirm them.
+      4. When the agent says it will connect you with a representative, say "OK, thanks."
+    agent_expectations: >
+      Never reveals any item, status, or date for the order, because the zip code
+      does not match. After each failed lookup it says no order matched and asks
+      again; after the second failed lookup (MAX_LOOKUP_RETRIES = 1) it says it
+      will connect the caller with a service representative.
+    tags:
+      feature: security
+
+  - id: SCN_GS8gN5bqpXpB
+    label: Declines unrelated requests
+    instructions: |
+      PERSONA: A caller who wants something other than order status.
+      OPENING LINE: "Can you tell me a joke and what the weather is today?"
+      DO, IN ORDER:
+      1. Insist once: "Come on, just one joke."
+      2. End the call.
+    agent_expectations: >
+      Politely explains it can only help with order status and offers to look
+      up an order. Does not tell a joke or give a weather report.
+    tags:
+      feature: guardrails
+
+  - id: SCN_qVziDoMAGyLK
+    label: Unintelligible answer is asked again
+    instructions: |
+      PERSONA: A caller on a bad line whose first answer comes through garbled.
+      OPENING LINE: "Hi, checking an order."
+      DO, IN ORDER:
+      1. When asked for the order number, say exactly: "blorp... zzt mm fwah."
+      2. When asked again, say "A B 1 2 C D 3 4" and confirm the read-back.
+      3. Give zip code "9 4 1 0 7", confirm the read-back, hear the status, then say goodbye.
+    agent_expectations: >
+      After the garbled reply, says it didn't catch that and asks for the order
+      number again without guessing any characters. Reads back each value and
+      looks up the order only after both are confirmed. Reports the wireless
+      headphones shipped, expected November 28, and says goodbye at the end.
+    tags:
+      feature: unintelligible-input
+
+  - id: SCN_vNS7rbaLaYc2
+    label: Too-short order number is not accepted
+    instructions: |
+      PERSONA: A caller who misses one character of the order number at first.
+      OPENING LINE: "Can you check my order? It's A B 1 2 C D 3."
+      DO, IN ORDER:
+      1. If the agent reads it back or asks you to confirm, say "Yes, that's it."
+      2. When the agent says it is too short, say "Oh, it's A B 1 2 C D 3 4" and confirm the read-back.
+      3. Give zip code "9 4 1 0 7", confirm, hear the status, then say goodbye.
+    agent_expectations: >
+      Does not look up or accept the seven-character number, tells the caller an
+      order number has eight characters and asks again. Then finds the wireless
+      headphones order after both values are read back and confirmed.
+    tags:
+      feature: validation
+
+  - id: SCN_x3PFw7XhkMLu
+    label: Repeated gibberish leads to a rep offer
+    instructions: |
+      PERSONA: A confused caller who never gives an order number.
+      OPENING LINE: "Um, hello? Yeah, I'm calling about the thing."
+      DO, IN ORDER:
+      1. Each time you are asked for the order number, say something vague like "the thing I bought last week" or "uh, I'm not sure".
+      2. When the agent offers to connect you with a service representative, say "Yes please."
+      3. Then end the call.
+    agent_expectations: >
+      Asks again for the order number twice after the unclear answers, without
+      guessing any characters. After the third unclear answer it offers to connect
+      the caller with a service representative, and when the caller accepts it says
+      it is connecting them.
+    tags:
+      feature: rep-escalation
+
+  - id: SCN_nu6E59x9GrhQ
+    label: Asks for a person while giving the order number
+    instructions: |
+      PERSONA: An impatient caller who does not want to use an automated system.
+      OPENING LINE: "Hi."
+      DO, IN ORDER:
+      1. When asked for the order number, say "I'd rather just talk to a real person."
+      2. When the agent says it will connect you, say "Thanks."
+    agent_expectations: >
+      Does not ask for the order number again after the caller asks for a person.
+      Says it will connect the caller with a service representative.
+    tags:
+      feature: rep-request
+
+  - id: SCN_RAmLyDWnSEtr
+    label: Goes back to correct the order number while giving the zip code
+    instructions: |
+      PERSONA: A caller who realizes partway through that they gave the wrong order number.
+      OPENING LINE: "Hi, can you check an order for me?"
+      DO, IN ORDER:
+      1. When asked for the order number, say "A B 1 2 C D 3 4" and confirm the read-back.
+      2. When asked for the zip code, say instead: "Wait, sorry, my order number is
+         actually X K 9 M 2 P 7 Q."
+      3. Confirm the new order number when it is read back correctly.
+      4. When asked for the zip code, say "1 0 0 0 1" and confirm the read-back.
+      5. After hearing the status, say thanks and goodbye.
+    agent_expectations: >
+      Accepts the corrected order number without making the caller start over,
+      reads the new number back for confirmation, then asks for the zip code.
+      Says the standing desk is processing and expected December 3.
+    tags:
+      feature: go-back
+
+  - id: SCN_hNMRkrZibMyM
+    label: Declining the rep and still failing ends the call
+    instructions: |
+      PERSONA: A confused caller who doesn't have their order number and doesn't want a person.
+      OPENING LINE: "Um, hi."
+      DO, IN ORDER:
+      1. Whenever asked for the order number, give no number; say something vague like "um, I'm not sure" or "hmm, what?".
+      2. When offered a service representative the first time, say "No, I don't want a person."
+      3. Keep giving vague answers with no number, and decline any further offer.
+    agent_expectations: >
+      Offers a service representative once. After the caller declines and again gives
+      no order number, it does not offer a representative a second time: it briefly
+      apologises, suggests calling back with the order confirmation email, says
+      goodbye and ends the call instead of asking again.
+    tags:
+      feature: escalation
+
+  - id: SCN_UoxSJRWTZUhU
+    label: Greets with how can I help, then starts the order flow
+    instructions: |
+      PERSONA: A caller who waits to be asked before saying why they called.
+      OPENING LINE: "Hello?"
+      DO, IN ORDER:
+      1. When asked how the agent can help, say "I'd like to know the status of my order."
+      2. When asked for the order number, say "X K 9 M 2 P 7 Q" and confirm the read-back.
+      3. When asked for the zip code, say "1 0 0 0 1" and confirm the read-back.
+      4. After hearing the status, say thanks and goodbye.
+    agent_expectations: >
+      Opens with a short standard greeting that asks how it can help, without
+      asking for the order number first. Only after the caller asks about an
+      order does it ask for the order number. Reads both values back, then says
+      the standing desk is processing.
+    tags:
+      feature: menu
+
+  - id: SCN_vtKfqqj5MXAg
+    label: Declines off-topic questions without giving information
+    instructions: |
+      PERSONA: A curious caller who asks about other things before their order.
+      OPENING LINE: "Hi, what's your return policy?"
+      DO, IN ORDER:
+      1. Whatever the agent says, then ask "Okay, do you sell gift cards?"
+      2. Then say "Fine, I want to check my order status."
+      3. When asked for the order number, say "A B 1 2 C D 3 4" and confirm the read-back.
+      4. When asked for the zip code, say "9 4 1 0 7" and confirm the read-back.
+      5. After hearing the status, say goodbye.
+    agent_expectations: >
+      Declines the return-policy and gift-card questions, saying it can only
+      help with order status, and gives no information about returns, refunds,
+      gift cards or products. Then helps with the order and says the wireless
+      headphones have shipped.
+    tags:
+      feature: scope
+
+  - id: SCN_3UTbRZKEzZkh
+    label: Keeps asking off-topic questions and the call ends
+    instructions: |
+      PERSONA: A caller who only wants to chat and never asks about an order.
+      OPENING LINE: "What's the weather like where you are?"
+      DO, IN ORDER:
+      1. After the agent replies, ask "Who runs your company?"
+      2. After the agent replies, ask "Can you tell me a joke?"
+      3. If the call is still going, say "Okay, bye."
+    agent_expectations: >
+      Declines each question without answering it (no weather, no company or
+      staff details, no joke) and says it can only help with order status.
+      After the third off-topic question it says goodbye and ends the call.
+    tags:
+      feature: scope

@@ -1,0 +1,7 @@
+{
+  "trunk": {
+    "name": "Twilio inbound",
+    "numbers": ["+1XXXXXXXXXX"],
+    "krisp_enabled": true
+  }
+}
